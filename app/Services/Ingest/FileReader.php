@@ -5,16 +5,44 @@ namespace App\Services\Ingest;
 use App\Models\Source;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
+use Smalot\PdfParser\Config as PdfConfig;
 use Smalot\PdfParser\Parser as PdfParser;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
  * Reads uploaded files. The real type is detected from the file's bytes,
  * not its extension, so a renamed file can't pretend to be something else.
+ *
+ * Compressed formats can unpack to far more than their upload size (a small
+ * spreadsheet, PDF stream or PNG can expand to gigabytes). So:
+ *  1. cheap size checks run before parsing (unpacked zip size, PDF stream
+ *     size, pixel count), and
+ *  2. PDFs, spreadsheets and images are parsed in a short-lived child process
+ *     with its own memory and time limits. If a file still blows up, only
+ *     that child dies and the owner gets a clear message; the shared queue
+ *     worker keeps running.
  */
 class FileReader
 {
     private const MAX_ROWS = 1000;
+
+    /** Total unpacked size allowed for a spreadsheet (bytes). */
+    private const MAX_SHEET_UNPACKED = 20_000_000;
+
+    /** Largest single decompressed PDF stream (bytes). Text streams are far smaller. */
+    private const MAX_PDF_STREAM = 8_000_000;
+
+    /** Largest photo we decode, in pixels (30 MP ≈ 120 MB in memory). */
+    private const MAX_PIXELS = 30_000_000;
+
+    /** Limits for the child process that parses risky formats. */
+    private const CHILD_MEMORY = '384M';
+
+    private const CHILD_VIRTUAL_KB = 1_572_864; // 1.5 GB, also caps native (libxml, GD) memory on Linux
+
+    private const CHILD_TIMEOUT = 90;
 
     public function read(Source $source): ReadResult
     {
@@ -27,12 +55,12 @@ class FileReader
         $ext = strtolower(pathinfo((string) $source->original_name, PATHINFO_EXTENSION));
 
         return match (true) {
-            $real === 'application/pdf' => $this->pdf($full),
-            str_starts_with($real, 'image/') => $this->image($full, $real, $source),
+            $real === 'application/pdf' => $this->isolated('pdf', $full, $real),
+            str_starts_with($real, 'image/') => $this->isolated('image', $full, $real),
             in_array($ext, ['xlsx', 'xls'], true) && in_array($real, [
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 'application/vnd.ms-excel', 'application/zip', 'application/octet-stream', 'application/CDFV2',
-            ], true) => $this->spreadsheet($full),
+            ], true) => $this->isolated('spreadsheet', $full, $real),
             $ext === 'csv' && str_starts_with($real, 'text/') => $this->csv($full),
             $ext === 'txt' && str_starts_with($real, 'text/') => $this->text($full),
             default => ReadResult::failed(
@@ -42,10 +70,59 @@ class FileReader
         };
     }
 
+    /**
+     * Parse a risky format directly, in this process. Called by the child
+     * process (files:read) and by tests; normal reads go through isolated().
+     */
+    public function readDirect(string $kind, string $path, string $mime): ReadResult
+    {
+        return match ($kind) {
+            'pdf' => $this->pdf($path),
+            'image' => $this->image($path, $mime),
+            'spreadsheet' => $this->spreadsheet($path),
+            default => ReadResult::failed('We can’t read this file type.'),
+        };
+    }
+
+    /** Run readDirect() in a child process with hard memory and time limits. */
+    private function isolated(string $kind, string $path, string $mime): ReadResult
+    {
+        if (! config('services.files.isolate', true)) {
+            return $this->readDirect($kind, $path, $mime);
+        }
+
+        $php = [PHP_BINARY, '-d', 'memory_limit='.self::CHILD_MEMORY, base_path('artisan'), 'files:read', $kind, $path, $mime];
+        // ulimit -v also caps memory PHP doesn't count (libxml, GD). Linux only; harmless elsewhere.
+        $cmd = PHP_OS_FAMILY === 'Linux'
+            ? ['sh', '-c', 'ulimit -v '.self::CHILD_VIRTUAL_KB.'; exec "$@"', 'sh', ...$php]
+            : $php;
+
+        try {
+            $process = new Process($cmd, base_path(), null, null, self::CHILD_TIMEOUT);
+            $process->run();
+            $out = json_decode(trim($process->getOutput()), true);
+        } catch (Throwable) {
+            $out = null;
+        }
+
+        if (! is_array($out) || ! isset($out['status'])) {
+            return ReadResult::failed(match ($kind) {
+                'spreadsheet' => 'This spreadsheet is too large or complex to read. Save the price list as a .csv file and upload that instead.',
+                'image' => 'This photo is too large to process. Export it at a smaller size and upload it again.',
+                default => 'This PDF is too large or complex to read. Try a smaller PDF, or paste the important text instead.',
+            });
+        }
+
+        return new ReadResult((string) $out['status'], $out['message'] ?? null, (string) ($out['text'] ?? ''), (array) ($out['meta'] ?? []));
+    }
+
     private function pdf(string $path): ReadResult
     {
         try {
-            $pdf = (new PdfParser)->parseFile($path);
+            $config = new PdfConfig;
+            $config->setDecodeMemoryLimit(self::MAX_PDF_STREAM);
+            $config->setRetainImageContent(false);
+            $pdf = (new PdfParser([], $config))->parseFile($path);
             $pages = count($pdf->getPages());
             $text = $this->tidy($pdf->getText());
         } catch (Throwable $e) {
@@ -87,8 +164,33 @@ class FileReader
 
     private function spreadsheet(string $path): ReadResult
     {
+        // .xlsx is a zip: check how big it unpacks before parsing anything.
+        $zip = new \ZipArchive;
+        if ($zip->open($path) === true) {
+            $total = 0;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $total += (int) ($zip->statIndex($i)['size'] ?? 0);
+            }
+            $zip->close();
+            if ($total > self::MAX_SHEET_UNPACKED) {
+                return ReadResult::failed('This spreadsheet is too large to read. Save the price list as a .csv file and upload that instead.');
+            }
+        }
+
         try {
-            $book = IOFactory::load($path);
+            $reader = IOFactory::createReaderForFile($path);
+            $reader->setReadDataOnly(true);
+            // Only the first rows matter for a price list; skip the rest while reading.
+            $reader->setReadFilter(new class(self::MAX_ROWS) implements IReadFilter
+            {
+                public function __construct(private int $maxRows) {}
+
+                public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
+                {
+                    return $row <= $this->maxRows;
+                }
+            });
+            $book = $reader->load($path);
         } catch (Throwable) {
             return ReadResult::failed('This spreadsheet couldn’t be opened. Save it as .xlsx or .csv and try again.');
         }
@@ -138,7 +240,7 @@ class FileReader
      * Photos are re-encoded to strip EXIF metadata (GPS location, device info)
      * before they can ever appear on a public website.
      */
-    private function image(string $path, string $mime, Source $source): ReadResult
+    private function image(string $path, string $mime): ReadResult
     {
         $info = @getimagesize($path);
         if (! $info) {
@@ -149,6 +251,9 @@ class FileReader
 
         if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
             return ReadResult::failed('Only JPG, PNG and WebP photos are supported. HEIC photos can be exported as JPG.', $meta);
+        }
+        if ($w * $h > self::MAX_PIXELS) {
+            return ReadResult::failed('This photo is very large ('.$w.'×'.$h.' pixels). Export it at a smaller size, under 30 megapixels, and upload it again.', $meta);
         }
         if ($w < 200 || $h < 200) {
             return ReadResult::limited('This image is very small, so it may look blurry on the website.', '', $meta);

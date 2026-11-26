@@ -108,7 +108,13 @@ Facts that fail are thrown away and counted.
 
 **Why:** the owner knows their business better than any web page. Re-running the AI should never undo their decisions.
 
-## 12. Fail softly when the AI is down
+## 12. Untrusted files are read with limits, in a separate process
+
+**Decision:** before parsing an upload, the app checks how big it will unpack (spreadsheet zip size, each PDF stream, photo pixel count) and reads only the first 1,000 spreadsheet rows. PDFs, spreadsheets and photos are then parsed in a short-lived child process (`php artisan files:read`) with its own memory and time limits.
+
+**Why:** a security audit showed that small crafted files (a 0.4 MB photo, a 0.9 MB spreadsheet) could unpack to hundreds of megabytes and crash the one queue worker every project shares. Size checks stop the known cases; the child process means anything else only takes down that one read, and the owner sees "this file is too large" instead of the whole app stalling.
+
+## 13. Fail softly when the AI is down
 
 **Decision:** every AI step has a fallback that doesn't need the AI:
 
@@ -129,12 +135,12 @@ Facts that fail are thrown away and counted.
 | Server-side rendering of public sites | Search engines already get the title, description and LocalBusiness JSON-LD from the HTML. Full server rendering would need a Node process in production. |
 | Custom domains for published sites | Every site lives at `/s/<name>` on the app's domain. Custom domains need DNS and certificate handling per site. |
 | Headless-browser scraping | Instagram and Facebook block it anyway, and it's slow and fragile. Asking the owner to paste their bio is honest and reliable. |
-| Automated tests | Time went into testing against the brief by hand: every requirement and edge case on fresh projects, locally and on the live server. That test found and fixed several real problems, including the false hours question and the search engines that return junk to servers. Tests are the next step (below). |
+| A full automated test suite | Time went into testing against the brief by hand: every requirement and edge case on fresh projects, locally and on the live server. That test found and fixed several real problems, including the false hours question and the search engines that return junk to servers. Unit tests now cover the two areas a security audit flagged (the fact checker and upload size limits); the rest is the next step (below). |
 | AI-generated images | They would show things that don't exist, which goes against the main rule. Only the owner's photos are used. |
 
 ## What's next
 
-1. **Automated tests:** the `Verifier`, `CopyGuard`, `ConflictJudge`, `HoursMerger` and `UrlGuard` are pure functions with clear inputs and outputs, so they're easy to unit-test. Add feature tests for the full flow, with Gemini faked.
+1. **More automated tests:** `Verifier` and the upload limits are covered; `CopyGuard`, `ConflictJudge`, `HoursMerger` and `UrlGuard` are pure functions that are just as easy to unit-test. Add feature tests for the full flow, with Gemini faked.
 2. **Login:** accounts, so each owner sees only their projects.
 3. **Better local search:** use Google Places or Serper's local results to find individual branches, not just company websites.
 4. **Freshness:** re-check sources monthly, and ask the owner if their hours or prices changed.

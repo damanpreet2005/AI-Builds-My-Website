@@ -284,7 +284,8 @@ TXT;
                 'address' => $address,
                 'phone' => $phone,
                 'website' => $website,
-                'category' => $c['category'] ?? null,
+                // Same rule as the other fields: keep the category only if the pages say it.
+                'category' => isset($c['category']) && $this->mostWordsIn((string) $c['category'], $text, 0.7) ? $c['category'] : null,
                 'evidence' => 'Listed on '.$hosts->take(3)->implode(', ').'.',
                 'urls' => $cited->pluck('url')->all(),
                 // What we already read from those pages, so we needn't fetch them again

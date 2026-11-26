@@ -71,7 +71,7 @@ class AiExtractor
                 $facts[] = [
                     'source_id' => $source->id,
                     'field' => $f['field'],
-                    'value' => trim((string) $f['value']),
+                    'value' => trim((string) ($check['value'] ?? $f['value'])),
                     'data' => $check['data'] ?: null,
                     'quote' => mb_substr(trim((string) $f['quote']), 0, 400),
                     'origin' => 'ai',

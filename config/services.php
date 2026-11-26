@@ -46,6 +46,11 @@ return [
     // Web search API. Recommended on servers: search engines often block or
     // mislead plain scraping from data-centre IPs. Without a key we fall back
     // to DuckDuckGo/Bing HTML, which works from home connections.
+    // Parse uploaded PDFs, spreadsheets and photos in a child process with its own limits.
+    'files' => [
+        'isolate' => (bool) env('FILES_ISOLATE', true),
+    ],
+
     'search' => [
         'provider' => env('SEARCH_PROVIDER', 'tavily'), // tavily | serper | brave
         'key' => env('SEARCH_API_KEY'),

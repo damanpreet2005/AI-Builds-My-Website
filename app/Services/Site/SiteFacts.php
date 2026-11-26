@@ -2,6 +2,8 @@
 
 namespace App\Services\Site;
 
+use App\Services\Facts\Verifier;
+
 use App\Models\Fact;
 use App\Models\Project;
 use App\Services\Facts\Normalizer;
@@ -53,7 +55,9 @@ class SiteFacts
             'highlights' => $all('highlight')->pluck('value')->unique()->values()->all(),
             'payment_methods' => $all('payment_method')->pluck('value')->unique()->values()->all(),
             'areas' => $all('area_served')->pluck('value')->unique()->values()->all(),
-            'socials' => $all('social')->map(fn (Fact $f) => ['url' => $f->value, 'label' => self::socialLabel($f->value)])
+            // Only real web links reach the page; "instagram.com/x" becomes https://instagram.com/x.
+            'socials' => $all('social')->map(fn (Fact $f) => Verifier::webUrl($f->value))->filter()
+                ->map(fn (string $url) => ['url' => $url, 'label' => self::socialLabel($url)])
                 ->unique('url')->values()->all(),
             'photos' => $all('photo')->filter(fn (Fact $f) => $f->source_id)->map(fn (Fact $f) => [
                 'id' => $f->id,

@@ -210,6 +210,6 @@ docker/         start script and PHP settings for production
 - **Search results:** Tavily returns general web results rather than map listings, so for a chain it may find the company before individual outlets. The owner can always enter details by hand. Serper's Google results include local listings.
 - **Public pages need JavaScript:** they're rendered in the browser. The title, description and business data are in the HTML for search engines; the body text isn't.
 - **Gemini key:** the free-tier key has limits, and Gemini's built-in Google Search needs paid quota.
-- **No automated tests yet:** testing was done by hand against the brief; see [DECISIONS.md](DECISIONS.md).
+- **Few automated tests:** unit tests cover the fact checker and the upload size limits (`php artisan test --testsuite=Unit`). The rest was tested by hand against the brief; see [DECISIONS.md](DECISIONS.md).
 
 See [DECISIONS.md](DECISIONS.md) for why things are built this way, what was cut, and what's next.

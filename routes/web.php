@@ -16,7 +16,7 @@ Route::prefix('/projects/{project}')->group(function () {
     Route::delete('/', [ProjectController::class, 'destroy'])->name('projects.destroy');
 
     Route::post('/sources', [SourceController::class, 'store'])->middleware('throttle:30,1')->name('sources.store');
-    Route::post('/sources/{source}/retry', [SourceController::class, 'retry'])->name('sources.retry');
+    Route::post('/sources/{source}/retry', [SourceController::class, 'retry'])->middleware('throttle:10,1')->name('sources.retry');
     Route::post('/sources/{source}/paste', [SourceController::class, 'paste'])->name('sources.paste');
     Route::delete('/sources/{source}', [SourceController::class, 'destroy'])->name('sources.destroy');
     Route::get('/sources/{source}/file', [SourceController::class, 'file'])->name('sources.file');

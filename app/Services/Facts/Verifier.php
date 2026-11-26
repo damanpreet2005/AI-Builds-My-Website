@@ -7,14 +7,16 @@ use App\Services\Ingest\InjectionScanner;
 /**
  * The anti-hallucination gate. A fact from the AI survives only if:
  *  1. its quote really appears in the cited source (exact, or near-exact), and
- *  2. the value itself is supported by that quote (digits of a phone, a price, a year…), and
- *  3. the quote isn't part of text that tries to instruct an AI.
+ *  2. the value itself is supported by that quote, for every field: digits of
+ *     a phone, a year, the words of an address, the website of a social link…
+ *     (a field with no rule of its own still needs its words and numbers in the quote), and
+ *  3. neither the quote nor the value is text that tries to instruct an AI.
  */
 class Verifier
 {
     public function __construct(private InjectionScanner $scanner) {}
 
-    /** @return array{ok:bool, reason:?string, data:?array} */
+    /** @return array{ok:bool, reason:?string, data:?array, value?:string} */
     public function check(array $fact, string $sourceText): array
     {
         $quote = trim((string) ($fact['quote'] ?? ''));
@@ -30,7 +32,7 @@ class Verifier
             return ['ok' => false, 'reason' => 'quote_not_found', 'data' => null];
         }
 
-        if ($this->scanner->scan($quote) !== []) {
+        if ($this->scanner->scan($quote) !== [] || $this->scanner->scan($value) !== []) {
             return ['ok' => false, 'reason' => 'injected', 'data' => null];
         }
 
@@ -75,9 +77,41 @@ class Verifier
                     return ['ok' => false, 'reason' => 'value_not_in_quote', 'data' => null];
                 }
                 break;
+            case 'social':
+                // A web link only (no javascript:, data:…), and its website must be in the quote.
+                $url = self::webUrl($value);
+                $host = $url ? preg_replace('/^(www\.|m\.)/', '', strtolower((string) parse_url($url, PHP_URL_HOST))) : '';
+                if (! $url || $host === '' || ! str_contains(strtolower($quote), $host)) {
+                    return ['ok' => false, 'reason' => 'value_not_in_quote', 'data' => null];
+                }
+                $value = $url;
+                break;
+            default:
+                // Address, hours, category, price range, payment methods, areas and any
+                // future field: every number and most words of the value must be in the quote.
+                if (! $this->numbersIn($value, $quote) || ! $this->mostWordsIn($value, $q, 0.7)) {
+                    return ['ok' => false, 'reason' => 'value_not_in_quote', 'data' => null];
+                }
         }
 
-        return ['ok' => true, 'reason' => null, 'data' => $data];
+        return ['ok' => true, 'reason' => null, 'data' => $data, 'value' => $value];
+    }
+
+    /** "instagram.com/x" -> "https://instagram.com/x"; anything that isn't an http(s) web address -> null. */
+    public static function webUrl(string $value): ?string
+    {
+        $v = trim($value);
+        if (! preg_match('#^[a-z][a-z0-9+.-]*://#i', $v)) {
+            if (! preg_match('#^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$#i', $v)) {
+                return null;
+            }
+            $v = 'https://'.$v;
+        }
+        if (! preg_match('#^https?://#i', $v) || ! filter_var($v, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        return $v;
     }
 
     public function quoteInSource(string $quote, string $source): bool
@@ -107,6 +141,21 @@ class Verifier
         }
 
         return $found / count($qw) >= 0.9;
+    }
+
+    /** Every number in the value (a time, a price, a shop number) must also appear in the quote. */
+    private function numbersIn(string $value, string $quote): bool
+    {
+        preg_match_all('/\d+/', $value, $v);
+        preg_match_all('/\d+/', str_replace(',', '', $quote), $q);
+        $have = array_map(fn ($n) => ltrim($n, '0') ?: '0', $q[0]);
+        foreach ($v[0] as $n) {
+            if (! in_array(ltrim($n, '0') ?: '0', $have, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function mostWordsIn(string $text, string $haystack, float $min): bool
