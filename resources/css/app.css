@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../js';
+
+@theme {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+    --color-canvas: #ffffff;
+    --color-surface: #f5f5f7;
+    --color-surface-2: #ebebf0;
+    --color-ink: #1d1d1f;
+    --color-ink-2: #424245;
+    --color-muted: #6e6e73;
+    --color-faint: #86868b;
+    --color-line: #d2d2d7;
+    --color-line-soft: #e8e8ed;
+    --color-accent: #0071e3;
+    --color-accent-hover: #0077ed;
+    --color-accent-ink: #0066cc;
+    --color-accent-soft: #e8f1fc;
+    --color-ok: #248a3d;
+    --color-ok-soft: #e9f6ec;
+    --color-warn: #b25000;
+    --color-warn-soft: #fff4e5;
+    --color-danger: #d70015;
+    --color-danger-soft: #fdecee;
+
+    --text-hero: 3.5rem;
+    --text-hero--line-height: 1.07;
+    --text-hero--letter-spacing: -0.028em;
+    --text-title: 2.5rem;
+    --text-title--line-height: 1.1;
+    --text-title--letter-spacing: -0.022em;
+    --text-headline: 1.3125rem;
+    --text-headline--line-height: 1.38;
+    --text-headline--letter-spacing: -0.012em;
+    --text-body: 1.0625rem;
+    --text-body--line-height: 1.47;
+    --text-body--letter-spacing: -0.022em;
+    --text-callout: 0.9375rem;
+    --text-callout--line-height: 1.45;
+    --text-callout--letter-spacing: -0.01em;
+    --text-caption: 0.8125rem;
+    --text-caption--line-height: 1.38;
+    --text-caption--letter-spacing: -0.006em;
+
+    --animate-spin-slow: spin 0.9s linear infinite;
+}
+
+@layer base {
+    html {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+    body {
+        @apply bg-canvas text-ink font-sans text-body;
+    }
+    ::selection {
+        background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    }
+    :focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+        outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer components {
+    .field {
+        @apply block w-full rounded-xl border border-line bg-canvas px-4 py-3 text-body text-ink placeholder:text-faint transition-[border-color,box-shadow] duration-150 outline-none;
+    }
+    .field:focus {
+        @apply border-accent;
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 18%, transparent);
+    }
+    .field[aria-invalid='true'] {
+        @apply border-danger;
+    }
+    .field[aria-invalid='true']:focus {
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-danger) 15%, transparent);
+    }
+
+    /* Inset grouped list, in the spirit of iOS Settings. */
+    .group-list {
+        @apply overflow-hidden rounded-2xl bg-surface;
+    }
+    .group-row {
+        @apply relative;
+    }
+    .group-row + .group-row::before {
+        content: '';
+        @apply absolute top-0 right-0 left-14 h-px bg-line-soft;
+    }
+    .group-row.flush + .group-row::before,
+    .group-row + .group-row.flush::before {
+        @apply left-5;
+    }
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+.toast-in {
+    animation: toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}

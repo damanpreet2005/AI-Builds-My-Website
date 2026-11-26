@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "export PATH=/opt/homebrew/opt/node@22/bin:/opt/homebrew/bin:$PATH; php artisan dev --inline"],
+      "port": 8000
+    }
+  ]
+}
