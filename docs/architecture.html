@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How AI Builds My Website works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff; --lane: #f5f5f7; --ink: #1d1d1f; --muted: #6e6e73; --line: #86868b; --border: #d2d2d7;
+    --owner-bg: #fdeee8; --owner-bd: #e0805c; --owner-ink: #7a2e12;
+    --app-bg: #eeedfe; --app-bd: #7f77dd; --app-ink: #3c3489;
+    --ai-bg: #e1f5ee; --ai-bd: #1d9e75; --ai-ink: #085041;
+    --accent: #0071e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --lane: #161618; --ink: #f5f5f7; --muted: #a1a1a6; --line: #8e8e93; --border: #3a3a3c;
+      --owner-bg: #3a1d12; --owner-bd: #e0805c; --owner-ink: #fbd3c3;
+      --app-bg: #24204f; --app-bd: #9d97e6; --app-ink: #dcd9fb;
+      --ai-bg: #0b3a2e; --ai-bd: #3fbf93; --ai-ink: #c4f0e0;
+      --accent: #2997ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: Inter, -apple-system, system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 24px 16px 20px; }
+  h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 4px; text-align: center; }
+  .sub { color: var(--muted); font-size: 16px; margin: 0 0 20px; text-align: center; }
+  .stage { width: 100%; max-width: 980px; }
+  svg { width: 100%; height: auto; max-height: calc(100vh - 290px); display: block; margin: 0 auto; }
+  svg text { font-family: Inter, -apple-system, system-ui, sans-serif; }
+  .lane { fill: var(--lane); }
+  .t { font-size: 15px; font-weight: 600; }
+  .s { font-size: 13px; }
+  .owner rect { fill: var(--owner-bg); stroke: var(--owner-bd); } .owner text { fill: var(--owner-ink); }
+  .app rect   { fill: var(--app-bg);   stroke: var(--app-bd); }   .app text   { fill: var(--app-ink); }
+  .ai rect    { fill: var(--ai-bg);    stroke: var(--ai-bd); }    .ai text    { fill: var(--ai-ink); }
+  .arr { stroke: var(--line); stroke-width: 1.5; fill: none; }
+  .row, #spine { transition: opacity .35s ease; }
+  .dim { opacity: .14; }
+  .controls { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; }
+  button { font: inherit; font-size: 15px; font-weight: 500; padding: 9px 20px; border-radius: 980px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--line); }
+  button.primary { background: #0071e3; border-color: #0071e3; color: #fff; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dots { display: flex; gap: 7px; margin: 0 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background .3s, transform .3s; }
+  .dot.on { background: var(--accent); transform: scale(1.25); }
+  .cap { max-width: 760px; text-align: center; font-size: clamp(17px, 1.9vw, 21px); line-height: 1.5; margin: 18px auto 0; min-height: 3em; }
+  .step { color: var(--muted); font-size: 14px; text-align: center; margin-top: 14px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  @media (prefers-reduced-motion: reduce) { .row, #spine, .dot { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>How AI Builds My Website works</h1>
+  <p class="sub">The owner, the app and the AI each have a job. The app checks everything the AI says.</p>
+
+  <div class="stage">
+    <svg viewBox="0 0 680 590" role="img" aria-labelledby="dtitle ddesc">
+      <title id="dtitle">Owner, app and AI flow</title>
+      <desc id="ddesc">Six steps: add sources, find the business, extract facts, resolve conflicts, build the page, publish.</desc>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <rect class="lane" x="30" y="16" width="200" height="556" rx="14"/>
+      <rect class="lane" x="240" y="16" width="200" height="556" rx="14"/>
+      <rect class="lane" x="450" y="16" width="200" height="556" rx="14"/>
+      <g class="owner"><rect x="58" y="28" width="144" height="30" rx="15" stroke-width="1"/><text class="t" x="130" y="43" text-anchor="middle" dominant-baseline="central">Business owner</text></g>
+      <g class="app"><rect x="268" y="28" width="144" height="30" rx="15" stroke-width="1"/><text class="t" x="340" y="43" text-anchor="middle" dominant-baseline="central">The app (code)</text></g>
+      <g class="ai"><rect x="478" y="28" width="144" height="30" rx="15" stroke-width="1"/><text class="t" x="550" y="43" text-anchor="middle" dominant-baseline="central">Gemini AI</text></g>
+
+      <g class="row" id="r1">
+        <g class="owner"><rect x="40" y="74" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="130" y="94" text-anchor="middle" dominant-baseline="central">1. Adds sources</text><text class="s" x="130" y="113" text-anchor="middle" dominant-baseline="central">Name, links, files</text></g>
+        <g class="app"><rect x="250" y="74" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="340" y="94" text-anchor="middle" dominant-baseline="central">Reads every source</text><text class="s" x="340" y="113" text-anchor="middle" dominant-baseline="central">Flags hidden instructions</text></g>
+        <g class="ai"><rect x="460" y="74" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="550" y="94" text-anchor="middle" dominant-baseline="central">Reads scans, photos</text><text class="s" x="550" y="113" text-anchor="middle" dominant-baseline="central">Text and captions</text></g>
+        <line class="arr" x1="220" y1="103" x2="248" y2="103" marker-end="url(#arrow)"/>
+        <line class="arr" x1="430" y1="103" x2="458" y2="103" marker-end="url(#arrow)"/>
+      </g>
+
+      <g class="row" id="r2">
+        <g class="owner"><rect x="40" y="158" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="130" y="178" text-anchor="middle" dominant-baseline="central">2. Picks the branch</text><text class="s" x="130" y="197" text-anchor="middle" dominant-baseline="central">App never guesses</text></g>
+        <g class="app"><rect x="250" y="158" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="340" y="178" text-anchor="middle" dominant-baseline="central">Searches the web</text><text class="s" x="340" y="197" text-anchor="middle" dominant-baseline="central">Checks against pages</text></g>
+        <g class="ai"><rect x="460" y="158" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="550" y="178" text-anchor="middle" dominant-baseline="central">Lists businesses</text><text class="s" x="550" y="197" text-anchor="middle" dominant-baseline="central">Found in results</text></g>
+        <line class="arr" x1="430" y1="187" x2="458" y2="187" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <line class="arr" x1="250" y1="187" x2="222" y2="187" marker-end="url(#arrow)"/>
+      </g>
+
+      <g class="row" id="r3">
+        <g class="app"><rect x="250" y="242" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="340" y="262" text-anchor="middle" dominant-baseline="central">Quote verifier</text><text class="s" x="340" y="281" text-anchor="middle" dominant-baseline="central">Value must be in quote</text></g>
+        <g class="ai"><rect x="460" y="242" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="550" y="262" text-anchor="middle" dominant-baseline="central">3. Extracts facts</text><text class="s" x="550" y="281" text-anchor="middle" dominant-baseline="central">Each with a quote</text></g>
+        <line class="arr" x1="460" y1="271" x2="432" y2="271" marker-end="url(#arrow)"/>
+      </g>
+
+      <g class="row" id="r4">
+        <g class="owner"><rect x="40" y="326" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="130" y="346" text-anchor="middle" dominant-baseline="central">4. Answers questions</text><text class="s" x="130" y="365" text-anchor="middle" dominant-baseline="central">Or types the fix</text></g>
+        <g class="app"><rect x="250" y="326" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="340" y="346" text-anchor="middle" dominant-baseline="central">Finds conflicts</text><text class="s" x="340" y="365" text-anchor="middle" dominant-baseline="central">Asks only real ones</text></g>
+        <g class="ai"><rect x="460" y="326" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="550" y="346" text-anchor="middle" dominant-baseline="central">Judges meaning</text><text class="s" x="550" y="365" text-anchor="middle" dominant-baseline="central">Numbers must match</text></g>
+        <line class="arr" x1="430" y1="355" x2="458" y2="355" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <line class="arr" x1="250" y1="355" x2="222" y2="355" marker-end="url(#arrow)"/>
+      </g>
+
+      <g class="row" id="r5">
+        <g class="app"><rect x="250" y="410" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="340" y="430" text-anchor="middle" dominant-baseline="central">5. Builds the page</text><text class="s" x="340" y="449" text-anchor="middle" dominant-baseline="central">My themes, real facts</text></g>
+        <g class="ai"><rect x="460" y="410" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="550" y="430" text-anchor="middle" dominant-baseline="central">Writes the wording</text><text class="s" x="550" y="449" text-anchor="middle" dominant-baseline="central">Copy guard checks it</text></g>
+        <line class="arr" x1="430" y1="439" x2="458" y2="439" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+      </g>
+
+      <g class="row" id="r6">
+        <g class="owner"><rect x="40" y="494" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="130" y="514" text-anchor="middle" dominant-baseline="central">6. Edits, publishes</text><text class="s" x="130" y="533" text-anchor="middle" dominant-baseline="central">Rewrite, undo, publish</text></g>
+        <g class="app"><rect x="250" y="494" width="180" height="58" rx="10" stroke-width="1"/><text class="t" x="340" y="514" text-anchor="middle" dominant-baseline="central">Public website</text><text class="s" x="340" y="533" text-anchor="middle" dominant-baseline="central">/s/your-name, SEO</text></g>
+        <line class="arr" x1="220" y1="523" x2="248" y2="523" marker-end="url(#arrow)"/>
+      </g>
+
+      <g id="spine">
+        <line class="arr" x1="340" y1="132" x2="340" y2="156" marker-end="url(#arrow)"/>
+        <line class="arr" x1="340" y1="216" x2="340" y2="240" marker-end="url(#arrow)"/>
+        <line class="arr" x1="340" y1="300" x2="340" y2="324" marker-end="url(#arrow)"/>
+        <line class="arr" x1="340" y1="384" x2="340" y2="408" marker-end="url(#arrow)"/>
+        <line class="arr" x1="340" y1="468" x2="340" y2="492" marker-end="url(#arrow)"/>
+      </g>
+    </svg>
+  </div>
+
+  <p class="cap" id="cap" aria-live="polite"></p>
+  <div class="step" id="stepno"></div>
+  <div class="controls">
+    <button id="prev" aria-label="Previous step">Previous</button>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <button id="next" class="primary" aria-label="Next step">Next</button>
+  </div>
+  <div class="hint">Use the arrow keys or the space bar to move between steps.</div>
+</main>
+<script>
+  const caps = [
+    'The owner, the app and the AI work together, and the app checks everything the AI says before it can reach the website.',
+    'The owner adds whatever they have. The app reads each source and flags hidden instructions; the AI reads scanned PDFs and photos.',
+    'The app searches the web, the AI lists the businesses in the results, and every detail is checked against the pages. The owner picks the right branch.',
+    'The AI pulls out facts, each with an exact quote. Code throws away any fact whose quote doesn’t contain the value.',
+    'When sources disagree, the AI checks whether the values mean the same thing. Only real differences become questions for the owner.',
+    'The page uses my own themes and confirmed facts. The AI writes only the wording, and the copy guard rejects any new claim or number.',
+    'The owner can edit, rewrite with AI or undo, then publish to a public link with SEO tags.'
+  ];
+  const dots = document.getElementById('dots');
+  caps.forEach(() => { const d = document.createElement('span'); d.className = 'dot'; dots.appendChild(d); });
+  let s = 0;
+  function show() {
+    for (let i = 1; i <= 6; i++) document.getElementById('r' + i).classList.toggle('dim', s !== 0 && s !== i);
+    document.getElementById('spine').classList.toggle('dim', s !== 0);
+    document.getElementById('cap').textContent = caps[s];
+    document.getElementById('stepno').textContent = s === 0 ? 'Overview' : 'Step ' + s + ' of 6';
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === s));
+  }
+  const next = () => { s = (s + 1) % caps.length; show(); };
+  const prev = () => { s = (s + caps.length - 1) % caps.length; show(); };
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+  });
+  show();
+</script>
+</body>
+</html>
