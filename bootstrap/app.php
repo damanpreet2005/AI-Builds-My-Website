@@ -12,8 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Behind Railway's proxy: trust it so URLs and redirects use https.
-        $middleware->trustProxies(at: '*');
+        // Behind Railway's proxy: trust private-network peers only, and only for
+        // client IP, scheme and port (see App\Support\Proxies).
+        $middleware->trustProxies(at: \App\Support\Proxies::trusted(), headers: \App\Support\Proxies::HEADERS);
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);

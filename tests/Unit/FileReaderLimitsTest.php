@@ -56,7 +56,6 @@ class FileReaderLimitsTest extends TestCase
         $f = $this->tmp('png');
         $img = imagecreatetruecolor(400, 300);
         imagepng($img, $f);
-        imagedestroy($img);
 
         $r = $this->reader()->readDirect('image', $f, 'image/png');
 

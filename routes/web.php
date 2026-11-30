@@ -23,8 +23,8 @@ Route::prefix('/projects/{project}')->group(function () {
 
     Route::get('/business', [BusinessController::class, 'show'])->name('business.show');
     Route::post('/business/search', [BusinessController::class, 'search'])->middleware('throttle:10,1')->name('business.search');
-    Route::post('/business/select', [BusinessController::class, 'select'])->name('business.select');
-    Route::post('/business/manual', [BusinessController::class, 'manual'])->name('business.manual');
+    Route::post('/business/select', [BusinessController::class, 'select'])->middleware('throttle:10,1')->name('business.select');
+    Route::post('/business/manual', [BusinessController::class, 'manual'])->middleware('throttle:10,1')->name('business.manual');
     Route::delete('/business/select', [BusinessController::class, 'unselect'])->name('business.unselect');
 
     Route::get('/facts', [FactController::class, 'show'])->name('facts.show');

@@ -132,6 +132,7 @@ Without `SEARCH_API_KEY`, the app reads DuckDuckGo's and Bing's result pages, wh
 | `SEARCH_PROVIDER`, `SEARCH_API_KEY`, `SEARCH_COUNTRY` | Web search API (see above). `SEARCH_COUNTRY` defaults to `in`. |
 | `DB_*` or `DB_URL` | MySQL connection. |
 | `DB_QUEUE_RETRY_AFTER` | Set to `660` in production: AI jobs can take several minutes. |
+| `TRUSTED_PROXIES` | Optional. Proxies allowed to set the visitor's IP and https (comma-separated CIDRs). Empty means private network ranges, which covers Railway's edge, so visitors can't fake their IP to get around rate limits. |
 
 ## Deploy (Railway)
 

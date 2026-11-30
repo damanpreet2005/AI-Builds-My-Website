@@ -278,7 +278,6 @@ class FileReader
                         'image/webp' => imagewebp($img, $path, 88),
                         default => imagejpeg($img, $path, 88),
                     };
-                    imagedestroy($img);
                     $meta['metadata_removed'] = true;
                     [$meta['width'], $meta['height']] = getimagesize($path) ?: [$w, $h];
                 }
